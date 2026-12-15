@@ -83,8 +83,6 @@ cromwell::private::create_build_variables() {
     CROMWELL_BUILD_WAIT_FOR_IT_BRANCH="db049716e42767d39961e95dd9696103dca813f1"
     CROMWELL_BUILD_WAIT_FOR_IT_URL="https://raw.githubusercontent.com/vishnubob/wait-for-it/${CROMWELL_BUILD_WAIT_FOR_IT_BRANCH}/${CROMWELL_BUILD_WAIT_FOR_IT_FILENAME}"
     CROMWELL_BUILD_WAIT_FOR_IT_SCRIPT="${CROMWELL_BUILD_RESOURCES_DIRECTORY}/${CROMWELL_BUILD_WAIT_FOR_IT_FILENAME}"
-    CROMWELL_BUILD_VAULT_ZIP="${CROMWELL_BUILD_RESOURCES_DIRECTORY}/vault.zip"
-    CROMWELL_BUILD_VAULT_EXECUTABLE="${CROMWELL_BUILD_RESOURCES_DIRECTORY}/vault"
     CROMWELL_BUILD_EXIT_FUNCTIONS="${CROMWELL_BUILD_RESOURCES_DIRECTORY}/cromwell_build_exit_functions.$$"
 
     if [[ -n "${VIRTUAL_ENV:+set}" ]]; then
@@ -259,8 +257,6 @@ cromwell::private::create_build_variables() {
     export CROMWELL_BUILD_TYPE
     export CROMWELL_BUILD_UNIT_TEST_EXCLUDE_TAGS
     export CROMWELL_BUILD_URL
-    export CROMWELL_BUILD_VAULT_EXECUTABLE
-    export CROMWELL_BUILD_VAULT_ZIP
     export CROMWELL_BUILD_WAIT_FOR_IT_BRANCH
     export CROMWELL_BUILD_WAIT_FOR_IT_FILENAME
     export CROMWELL_BUILD_WAIT_FOR_IT_SCRIPT
@@ -550,14 +546,6 @@ cromwell::private::install_wait_for_it() {
     chmod +x "$CROMWELL_BUILD_WAIT_FOR_IT_SCRIPT"
 }
 
-cromwell::private::install_vault() {
-    curl \
-        --location --fail --silent --show-error \
-        --output "${CROMWELL_BUILD_VAULT_ZIP}" \
-        "https://releases.hashicorp.com/vault/1.6.3/vault_1.6.3_${CROMWELL_BUILD_OS}_amd64.zip"
-    unzip "${CROMWELL_BUILD_VAULT_ZIP}" -d "$(dirname "${CROMWELL_BUILD_VAULT_EXECUTABLE}")"
-}
-
 cromwell::private::install_git_secrets() {
     # Only install git-secrets on CI. Users should have already installed the executable.
     if [[ "${CROMWELL_BUILD_IS_CI}" == "true" ]]; then
@@ -685,48 +673,8 @@ cromwell::private::start_docker_databases() {
     fi
 }
 
-cromwell::private::vault_run() {
-    if cromwell::private::is_xtrace_enabled; then
-        cromwell::private::exec_silent_function cromwell::private::vault_run "$@"
-    else
-        # Run a vault executable that is NOT hosted inside of a docker.io image.
-        # For those committers with vault access this avoids pull rate limits reported in BT-143.
-        VAULT_ADDR=https://clotho.broadinstitute.org:8200 "${CROMWELL_BUILD_VAULT_EXECUTABLE}" "$@"
-    fi
-}
-
-cromwell::private::login_vault() {
-    if cromwell::private::is_xtrace_enabled; then
-        cromwell::private::exec_silent_function cromwell::private::login_vault
-    else
-        local vault_token
-
-        # shellcheck disable=SC2153
-        if [[ -n "${VAULT_ROLE_ID:+set}" ]] && [[ -n "${VAULT_SECRET_ID:+set}" ]]; then
-            vault_token="$(
-                cromwell::private::vault_run \
-                    write -field=token \
-                    auth/approle/login role_id="${VAULT_ROLE_ID}" secret_id="${VAULT_SECRET_ID}"
-            )"
-        else
-            vault_token="${VAULT_TOKEN:-}"
-        fi
-
-        if [[ -n "${vault_token}" ]]; then
-            # Don't fail here if vault login fails
-            # shellcheck disable=SC2015
-            cromwell::private::vault_run \
-                login "${vault_token}" < /dev/null > /dev/null \
-                && echo vault login success \
-                || true
-        fi
-    fi
-}
-
 cromwell::private::render_secure_resources() {
-    # Avoid docker output to sbt's stderr by pulling the image here
-    docker pull --quiet broadinstitute/dsde-toolbox:dev | cat
-    # Copy the CI resources, then render the secure resources using Vault
+    # Copy the CI resources, then render the secure resources from Google Secret Manager
     sbt -Dsbt.supershell=false --warn renderCiResources \
     || if [[ "${CROMWELL_BUILD_IS_CI}" == "true" ]]; then
         echo
@@ -736,8 +684,8 @@ cromwell::private::render_secure_resources() {
         echo "**************************************************************"
         echo "**************************************************************"
         echo "**                                                          **"
-        echo "**        WARNING: Unable to render vault resources.        **"
-        echo "**  '*.ctmpl' files should be copied and updated manually.  **"
+        echo "**     WARNING: Unable to render CI secrets from GSM.       **"
+        echo "**  Check that gcloud can read broad-dsde-cromwell-dev.     **"
         echo "**                                                          **"
         echo "**************************************************************"
         echo "**************************************************************"
@@ -934,9 +882,6 @@ cromwell::build::setup_common_environment() {
 
     case "${CROMWELL_BUILD_PROVIDER}" in
         "${CROMWELL_BUILD_PROVIDER_GITHUB}")
-            # Log in to Vault for `renderCiResources`
-            cromwell::private::install_vault
-            cromwell::private::login_vault
             #Note: Unlike with other CI providers, we are using Github Actions to install Java and sbt for us.
             #This is automatically handled in the set_up_cromwell Github Action, which can be found in
             #[cromwell root]/.github/set_up_cromwell_aciton.

@@ -155,17 +155,14 @@ object Publishing {
     // It is optimal to use a single `Run` instruction to minimize the number of layers in the image.
     // Server agent version must match desktop client.
     // Documentation:
-    // - https://www.yourkit.com/docs/java-profiler/2025.9/help/docker_broker.jsp#setup
+    // - https://www.yourkit.com/docs/java-profiler/latest/help/docker_broker.jsp
+    // YourKit removes old builds from its download servers, so a 404 here means this pin needs bumping.
     Instructions.Run(
       s"""apt-get update -qq && \\
          |apt-get install -qq --no-install-recommends file gpg htop jq less nload unzip vim && \\
          |rm -rf /var/lib/apt/lists/* && \\
-         |mkdir /tmp/docker-build-cache && \\
-         |wget -q https://archive.yourkit.com/yjp/2025.9/YourKit-JavaProfiler-2025.9-b191-docker.zip -P /tmp/docker-build-cache/ && \\
-         |unzip /tmp/docker-build-cache/YourKit-JavaProfiler-2025.9-b191-docker.zip -d /tmp/docker-build-cache && \\
-         |mkdir -p /usr/local/YourKit-JavaProfiler-2025.9/bin/ && \\
-         |cp -R /tmp/docker-build-cache/YourKit-JavaProfiler-2025.9/bin/linux-x86-64/ /usr/local/YourKit-JavaProfiler-2025.9/bin/linux-x86-64/ && \\
-         |rm -rf /tmp/docker-build-cache && \\
+         |mkdir -p /usr/local/YourKit-JavaProfiler-2026.12/bin/linux-x86-64/ && \\
+         |wget -q https://download.yourkit.com/yjp/2026.12.87/agents/linux-x86-64/libyjpagent.so -O /usr/local/YourKit-JavaProfiler-2026.12/bin/linux-x86-64/libyjpagent.so && \\
          |echo "Version $displayVersion built at $buildTime" > /etc/motd && \\
          |echo "[ ! -z "\\$$TERM" -a -r /etc/motd ] && cat /etc/motd" > /etc/bash.bashrc
          |""".stripMargin

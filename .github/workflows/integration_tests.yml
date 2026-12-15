@@ -15,6 +15,7 @@ on:
 
 permissions:
   contents: read
+  id-token: write # Workload Identity Federation sign-in to read CI secrets from Google Secret Manager
 
 concurrency:
   # Don't run this workflow concurrently on the same branch
@@ -99,8 +100,6 @@ jobs:
       BUILD_MYSQL: ${{ matrix.build_mysql }}
       BUILD_POSTGRESQL: ${{ matrix.build_postgresql }}
       BUILD_MARIADB: ${{ matrix.build_mariadb }}
-      VAULT_ROLE_ID: ${{ secrets.VAULT_ROLE_ID_CI }}
-      VAULT_SECRET_ID: ${{ secrets.VAULT_SECRET_ID_CI }}
       # sbt-docker 1.9.0 can't parse the image id that BuildKit prints with the containerd image store (ubuntu-26.04+)
       DOCKER_BUILDKIT: 0
     runs-on: ubuntu-latest
@@ -125,6 +124,17 @@ jobs:
     - uses: ./.github/set_up_cromwell_action #This github action will set up git-secrets, caching, java, and sbt.
       with:
         cromwell_repo_token: ${{ secrets.BROADBOT_GITHUB_TOKEN }}
+    # Only an access token is requested, so no credentials file or environment variable can override the service
+    # accounts the tests authenticate as. src/ci/bin/render_ci_secrets.sh uses the token to read Secret Manager.
+    - name: Authenticate to Google Cloud
+      id: gcp-auth
+      uses: google-github-actions/auth@v2
+      with:
+        workload_identity_provider: projects/1038484894585/locations/global/workloadIdentityPools/github-wi-pool/providers/github-wi-provider
+        service_account: cromwell-ci-secrets@broad-dsde-cromwell-dev.iam.gserviceaccount.com
+        token_format: access_token
+        create_credentials_file: false
+        export_environment_variables: false
     # Activate SSH and idle for 30 minutes, see https://www.notion.so/SSH-into-Github-Action-287ab699a6f580609d01d3c88692df14 for details
 #    - name: Setup tmate session
 #      uses: mxschmitt/action-tmate@v3
@@ -136,6 +146,8 @@ jobs:
     #src/ci/bin/test${BUILD_TYPE}.sh. The first letter of the BUILD_TYPE is automatically capitalized when looking.
     - name: Run Integration Test
       shell: 'script -q -e -c "bash --noprofile --norc -eo pipefail {0}"' #See comment below
+      env:
+        CROMWELL_CI_GSM_ACCESS_TOKEN: ${{ steps.gcp-auth.outputs.access_token }}
       run: |
         set -e
         echo Running test.sh

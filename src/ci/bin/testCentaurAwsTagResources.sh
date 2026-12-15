@@ -15,9 +15,10 @@ cromwell::build::assemble_jars
 export AWS_SHARED_CREDENTIALS_FILE="${CROMWELL_BUILD_RESOURCES_DIRECTORY}"/aws_credentials
 export AWS_CONFIG_FILE="${CROMWELL_BUILD_RESOURCES_DIRECTORY}"/aws_config
 
-# Get AWS credentials from Vault
-export AWS_ACCESS_KEY=$(vault read -field=access_key secret/dsde/cromwell/common/cromwell-aws)
-export AWS_SECRET_KEY=$(vault read -field=secret_key secret/dsde/cromwell/common/cromwell-aws)
+if [[ ! -f "${AWS_SHARED_CREDENTIALS_FILE}" ]]; then
+    echo "AWS credentials are not available: the AWS key has not been moved to Google Secret Manager yet (CTM-846)." >&2
+    exit 1
+fi
 
 cromwell::build::run_centaur \
     -p 100 \

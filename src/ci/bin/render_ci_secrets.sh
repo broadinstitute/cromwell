@@ -1,13 +1,11 @@
 #!/usr/bin/env bash
 #
 # Renders the secret CI resources into the given directory from Google Secret Manager in broad-dsde-cromwell-dev.
-# Replaces the Vault/consul-template rendering of src/ci/resources/*.ctmpl (CTM-846).
 #
 # In GitHub Actions, CROMWELL_CI_GSM_ACCESS_TOKEN holds a token for cromwell-ci-secrets@ obtained through Workload
 # Identity Federation. Locally, the token comes from your gcloud login, which needs read access to the secrets below.
 #
-# Not rendered: aws_credentials (the AWS key is not in GSM yet, so the AWS suites fail), and the templates for the
-# perf SA, TESK and FTP, which no suite uses.
+# Not rendered: aws_credentials. The AWS key is not in GSM yet, so the AWS suites fail (CTM-846).
 
 set -euo pipefail
 
@@ -82,7 +80,7 @@ EOF
 
 # Holds no secrets, but defining the LocalDockerSecure backend only when Docker Hub credentials were rendered lets
 # hello_private_repo be skipped by anyone who can't read them.
-write_file local_provider_docker_secure.conf < "${src_dir}/local_provider_docker_secure.conf.ctmpl"
+write_file local_provider_docker_secure.conf < "${src_dir}/local_provider_docker_secure.conf.template"
 
 write_file dockerhub_provider_config_v2.inc.conf <<EOF
 dockerhub {

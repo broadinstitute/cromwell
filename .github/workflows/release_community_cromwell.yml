@@ -19,7 +19,7 @@ jobs:
       with:
         permission: admin
 
-    # `DSDEJENKINS_PASSWORD` auto syncs from vault with https://github.com/broadinstitute/terraform-ap-deployments/pull/614
+    # `DSDEJENKINS_PASSWORD` is set by terraform-ap-deployments github/tfvars/broadinstitute-cromwell.tfvars
     - name: Login to Docker Hub
       uses: docker/login-action@v1
       with:

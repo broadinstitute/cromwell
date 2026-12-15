@@ -37,7 +37,7 @@ This generates the client library and runs the generated tests as well.  A succe
 [success] Total time: 4 s, completed Jun 26, 2019 3:01:19 PM
 ```
 
-To publish to artifactory, first obtain the artifactory username and credentials. Credentials are located in Vault at path `secret/dsde/cromwell/common/cromwell-artifactory`. Then run
+To publish to artifactory, first obtain the artifactory username and credentials from DSP DevOps. Then run
 
 ```
 export ARTIFACTORY_USERNAME=<the-username>

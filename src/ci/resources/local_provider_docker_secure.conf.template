@@ -1,0 +1,18 @@
+LocalDockerSecure {
+  # The content of this config object is currently identical to that of the 'Local' backend
+  # specified in 'local_application.conf'.
+  #
+  # src/ci/bin/render_ci_secrets.sh copies this file to local_provider_docker_secure.conf only when it can read the
+  # Docker Hub credentials, so it is included into 'local_application.conf' and the 'hello_private_repo' Centaur test
+  # finds its requested backend.
+  #
+  # When the credentials can't be read, the 'LocalDockerSecure' backend is not defined and the 'hello_private_repo'
+  # test is skipped because Centaur does not find a matching backend.
+  actor-factory = "cromwell.backend.impl.sfs.config.ConfigBackendLifecycleActorFactory"
+  config {
+    include "local_provider_config.inc.conf"
+
+    # Have the engine (maybe) authenticate to docker.io. See BT-141 for more info.
+    include "dockerhub_provider_config_v1.inc.conf"
+  }
+}

@@ -182,7 +182,7 @@ object Publishing {
             case exception: Exception =>
               throw new IllegalStateException(
                 s"""|Verify that public repository https://hub.docker.com/r/$repositoryName exists.
-                    |Either create the public repository including push access for the credentials in vault, or update
+                    |Either create the public repository including push access for the dsdejenkins account, or update
                     |`.withExecutableSettings()` in build.sbt adding either `buildDocker = false` or `pushDocker = false`.
                     |""".stripMargin,
                 exception
